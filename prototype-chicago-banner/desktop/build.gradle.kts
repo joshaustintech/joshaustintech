@@ -1,0 +1,54 @@
+plugins { java }
+
+evaluationDependsOn(":tools")
+
+val lwjgl: String by project
+val os = System.getProperty("os.name").lowercase()
+val arm = System.getProperty("os.arch") in setOf("aarch64", "arm64")
+val natives = "natives-" + (if ("mac" in os) "macos" else if ("win" in os) "windows" else "linux") + if (arm) "-arm64" else ""
+
+dependencies {
+    implementation(project(":scene"))
+    for (m in listOf("lwjgl", "lwjgl-opengl", "lwjgl-glfw")) {
+        implementation("org.lwjgl:$m:$lwjgl")
+        runtimeOnly("org.lwjgl:$m:$lwjgl:$natives")
+    }
+    runtimeOnly("com.github.usefulness:webp-imageio:0.11.0")
+}
+
+tasks.compileJava { options.release = 21 }
+
+val map = project(":tools").tasks.named("bakeMap")
+
+fun JavaExec.launcher() {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "chicago.DesktopMain"
+    if ("mac" in os) jvmArgs("-XstartOnFirstThread")
+    jvmArgs("-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
+    inputs.files(map)
+    val bin = map.map { it.outputs.files.singleFile.path }
+    val variant = providers.gradleProperty("variant").orElse("B")
+    argumentProviders.add { listOf(bin.get(), variant.get()) }
+}
+
+tasks.register<JavaExec>("run") {
+    description = "Opens the scene in a native LWJGL window (-Pvariant=B)"
+    launcher()
+}
+
+tasks.register<JavaExec>("banner") {
+    description = "Renders one whole loop to banners/<variant>.webp (-Pvariant -Pwidth -Pheight -Pfps -Pquality)"
+    launcher()
+    fun opt(name: String, default: String) = providers.gradleProperty(name).orElse(default)
+    val out = rootProject.layout.projectDirectory.dir("banners").asFile.path
+    val variant = opt("variant", "B"); val w = opt("width", "800"); val h = opt("height", "250"); val fps = opt("fps", "8"); val q = opt("quality", "10")
+    argumentProviders.add { listOf("--banner", "$out/${variant.get()}.webp", w.get(), h.get(), fps.get(), q.get()) }
+}
+
+tasks.register<JavaExec>("stills") {
+    description = "Writes PNG stills for checking (-Pdir=out -Pat=0,0.25,1 as loop fractions)"
+    launcher()
+    val dir = providers.gradleProperty("dir").orElse(layout.buildDirectory.dir("stills").map { it.asFile.path })
+    val at = providers.gradleProperty("at").orElse("0,0.25,0.5,0.75,1")
+    argumentProviders.add { listOf("--stills", dir.get(), "960", "300", at.get()) }
+}

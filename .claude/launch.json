@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "chicago-banner-prototype", "runtimeExecutable": "prototype-chicago-banner/gradlew", "runtimeArgs": ["-p", "prototype-chicago-banner", ":web:serve"], "port": 8093 }
+  ]
+}

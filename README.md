@@ -1,7 +1,3 @@
-<h3 align="left">Latest posts:</h3>
+<img src="https://raw.githubusercontent.com/joshaustintech/joshaustintech/banner/chicago.webp" width="100%" alt="Animated low-poly map of downtown Chicago at night, circling the Sears Tower">
 
-<!-- BLOG-POST-LIST:START -->
-- [I&#39;m Investing In Ruby](https://joshaustin.tech/blog/im-investing-in-ruby/)
-- [On Rust&#39;s Tooling](https://joshaustin.tech/blog/on-rusts-tooling/)
-- [Swift First Impressions](https://joshaustin.tech/blog/swift-first-impressions/)
-<!-- BLOG-POST-LIST:END -->
+<sub>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></sub>
