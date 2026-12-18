@@ -10,7 +10,7 @@ Needs a JDK (built with 27); Gradle downloads itself. Rendering the banner and t
 ./gradlew :web:serve        # build everything, then open http://localhost:8093
 ./gradlew :desktop:run      # the same scene in a native LWJGL window
 ./gradlew :desktop:banner   # render the two-minute loop to banners/B.avif  (-Pwidth -Pheight -Pfps -Pkbps -Pgop)
-./gradlew :desktop:climb    # score banner settings for quality and size (-Ptry="av1:1692:528:24:200:quality::48 webp:800:250:8:10")
+./gradlew :desktop:climb    # score banner settings for quality and size (-Ptry="av1:1692:528:16:200:quality::16 webp:800:250:8:10")
 ./gradlew :web:bench        # measure frame rate in headless Chrome
 ./gradlew :tools:fetchMap   # optional: download a fresh OpenStreetMap snapshot
 ```
@@ -56,17 +56,25 @@ The AV1 rows have a single key frame, except where a key frame interval is given
 | AV1 1692×528, 12 fps, 200 kbit/s | 6.8 MB | 10.1 dB |
 | AV1 1692×528, 16 fps, 200 kbit/s | 7.8 MB | 10.3 dB |
 | AV1 1692×528, 24 fps, 200 kbit/s | 11.5 MB | 12.3 dB |
-| **Same, key frame every 48 frames (chosen)** | **14.7 MB** | **12.5 dB** |
+| Same, key frame every 48 frames | 14.7 MB | 12.5 dB |
 | Same, key frame every 24 frames | 17.2 MB | 12.5 dB |
+| **AV1 1692×528, 16 fps, 200 kbit/s, key frame every 16 frames (chosen)** | **14.6 MB** | **10.5 dB** |
 | AV1 1692×528, 24 fps, 700 kbit/s | 15.0 MB | 12.7 dB |
 | AV1 1692×528, 24 fps, 1000 kbit/s | 23.1 MB | 14.4 dB |
 
-Scored over the finished two-minute files: WebP 16.5 MB, 6.1 dB; AVIF 13.7 MB, 12.4 dB. At the chosen setting the encoder is already at its
+Scored over the finished two-minute files: WebP 16.5 MB, 6.1 dB; AVIF 14.4 MB, 10.6 dB. At the chosen setting the encoder is already at its
 coarsest, so asking for fewer kbit/s saves little; smaller files need a lower frame rate.
 
-**Do not drop the regular key frames.** Apple's decoder (Safari) starts again from the last key frame for every picture it shows. With only one,
-a frame took 8 ms at the start of the loop and 574 ms at the end on an Apple M5, and playback fell from 15 to 4 frames a second within a minute.
-With one every 48 frames it stays near 12 ms, and WebKit holds 24 frames a second through the whole loop.
+**Do not drop or spread out the key frames.** Apple's decoder (Safari) starts again from the last key frame for every picture it shows, so each
+picture costs more than the one before until the next key frame. With a single key frame playback slowed to a crawl; with one every 48 frames it
+surged every few seconds. Played in WebKit on an Apple M5, speed over half-second slices as a share of real time:
+
+| Full file | Size | Slowest, idle Mac | Slowest, 8 busy threads | Slowest, 10 busy threads |
+|---|---|---|---|---|
+| 24 fps, key frame every 48 | 13.6 MB | 45% | 51% | 46% |
+| 24 fps, key frame every 24 | 16.9 MB | 94% | 89% | 75% |
+| **16 fps, key frame every 16 (chosen)** | **14.4 MB** | **94%** | **92%** | **80%** |
+| 12 fps, key frame every 12 | 13.9 MB | 91% | 93% | 92% |
 
 ## What is real
 

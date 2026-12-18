@@ -41,7 +41,7 @@ tasks.register<JavaExec>("banner") {
     launcher()
     fun opt(name: String, default: String) = providers.gradleProperty(name).orElse(default)
     val out = rootProject.layout.projectDirectory.dir("banners").asFile.path
-    val variant = opt("variant", "B"); val w = opt("width", "1692"); val h = opt("height", "528"); val fps = opt("fps", "24"); val q = opt("kbps", "200"); val gop = opt("gop", "48")
+    val variant = opt("variant", "B"); val w = opt("width", "1692"); val h = opt("height", "528"); val fps = opt("fps", "16"); val q = opt("kbps", "200"); val gop = opt("gop", "16")
     argumentProviders.add { listOf("--banner", "$out/${variant.get()}.avif", w.get(), h.get(), fps.get(), q.get(), gop.get()) }
 }
 
