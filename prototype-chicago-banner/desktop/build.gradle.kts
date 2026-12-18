@@ -37,12 +37,12 @@ tasks.register<JavaExec>("run") {
 }
 
 tasks.register<JavaExec>("banner") {
-    description = "Renders one whole loop to banners/<variant>.avif (-Pvariant -Pwidth -Pheight -Pfps -Pkbps); needs Chrome for its AV1 encoder"
+    description = "Renders one whole loop to banners/<variant>.avif (-Pvariant -Pwidth -Pheight -Pfps -Pkbps -Pgop); needs Chrome for its AV1 encoder"
     launcher()
     fun opt(name: String, default: String) = providers.gradleProperty(name).orElse(default)
     val out = rootProject.layout.projectDirectory.dir("banners").asFile.path
-    val variant = opt("variant", "B"); val w = opt("width", "1692"); val h = opt("height", "528"); val fps = opt("fps", "24"); val q = opt("kbps", "200")
-    argumentProviders.add { listOf("--banner", "$out/${variant.get()}.avif", w.get(), h.get(), fps.get(), q.get()) }
+    val variant = opt("variant", "B"); val w = opt("width", "1692"); val h = opt("height", "528"); val fps = opt("fps", "24"); val q = opt("kbps", "200"); val gop = opt("gop", "48")
+    argumentProviders.add { listOf("--banner", "$out/${variant.get()}.avif", w.get(), h.get(), fps.get(), q.get(), gop.get()) }
 }
 
 tasks.register<JavaExec>("stills") {

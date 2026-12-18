@@ -10,7 +10,7 @@ import java.util.stream.IntStream;
  * Scores banner settings. Reference: lossless frames at the size a Retina profile page shows (1692 x 528), 24 a second.
  * Every candidate is decoded and scaled by Chrome to that size, then compared at each of the 24 moments with whatever frame would be on screen,
  * so blur from scaling, coding damage and choppiness all count. Size is projected to the full loop from three 4 s clips.
- *   candidate = webp|av1:width:height:fps:quality (above 63: kbit/s)[:mode[:hint]]
+ *   candidate = webp|av1:width:height:fps:quality (above 63: kbit/s)[:mode[:hint[:key frame interval]]]
  *   or file=path:fps                 scores a finished banner at 41 moments spread over the whole loop
  */
 final class Climb {
@@ -24,7 +24,7 @@ final class Climb {
         System.out.println("candidate | full loop MB | MS-SSIM dB | still MS-SSIM dB | PSNR-Y | PSNR-UV | encode fps");
         try (var av1 = new Av1(); var pool = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors() - 2))) {
             for (String name : candidates) {
-                String[] k = name.split(":", -1); int w = Integer.parseInt(k[1]), h = Integer.parseInt(k[2]), fps = Integer.parseInt(k[3]), q = Integer.parseInt(k[4]), n = fps * SECONDS;
+                String[] k = name.split(":", -1); int w = Integer.parseInt(k[1]), h = Integer.parseInt(k[2]), fps = Integer.parseInt(k[3]), q = Integer.parseInt(k[4]), n = fps * SECONDS, gop = k.length > 7 ? Integer.parseInt(k[7]) : 48;
                 double bytes = 0, spent = 0; List<Future<double[]>> scores = new ArrayList<>();
                 for (int c = 0; c < CLIPS.length; c++) {
                     Path file = dir.resolve(name.replace(':', '_') + "-" + c + "." + (k[0].equals("webp") ? "webp" : "avif"));
@@ -34,10 +34,10 @@ final class Climb {
                         bytes += AnimatedWebP.write(file, w, h, 1000 / fps, f) / (double) SECONDS / CLIPS.length * period;
                     } else {
                         byte[][] in = clip(gl, period, w, h, fps, c); long t = System.nanoTime();
-                        var out = av1.encode(n, w, h, fps, q, k.length > 5 ? k[5] : "quality", k.length > 6 ? k[6] : "", i -> in[i]); spent += (System.nanoTime() - t) / 1e9;
-                        AnimatedAvif.write(file, w, h, fps, out);
-                        double key = out.getFirst().length, rest = out.stream().skip(1).mapToInt(b -> b.length).average().orElse(0);
-                        bytes += (key + rest * (period * fps - 1)) / CLIPS.length;
+                        var out = av1.encode(n, w, h, fps, q, k.length > 5 ? k[5] : "quality", k.length > 6 ? k[6] : "", gop, i -> in[i]); spent += (System.nanoTime() - t) / 1e9;
+                        AnimatedAvif.write(file, w, h, fps, gop, out);
+                        double key = IntStream.range(0, n).filter(i -> i % gop == 0).map(i -> out.get(i).length).average().orElseThrow(), rest = IntStream.range(0, n).filter(i -> i % gop != 0).map(i -> out.get(i).length).average().orElse(0), keys = Math.ceil(period * fps / gop);
+                        bytes += (key * keys + rest * (period * fps - keys)) / CLIPS.length;
                     }
                     byte[][] r = ref[c]; Semaphore room = new Semaphore(16);
                     String info = av1.show(file, k[0].equals("webp") ? "image/webp" : "image/avif", RW, RH, (i, rgba) -> {

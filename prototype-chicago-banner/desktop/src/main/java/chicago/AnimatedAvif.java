@@ -6,13 +6,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
 
-/** Wraps an AV1 stream (one temporal unit per frame, only the first a key frame) as an endlessly looping AVIF image sequence. */
+/** Wraps an AV1 stream (one temporal unit per frame, a key frame every gop frames) as an endlessly looping AVIF image sequence.
+ *  Apple's decoder starts again from the last key frame for every picture it shows, so without regular key frames Safari slows to a crawl. */
 final class AnimatedAvif {
-    static long write(Path file, int w, int h, int fps, List<byte[]> raw) throws IOException {
+    static long write(Path file, int w, int h, int fps, int gop, List<byte[]> raw) throws IOException {
         List<byte[]> frames = raw.stream().map(AnimatedAvif::withoutDelimiter).toList();
         int n = frames.size(); long media = frames.stream().mapToLong(f -> f.length).sum();
         byte[] av1C = av1C(frames.getFirst()), ftyp = box("ftyp", "avis", 0, "avis", "avif", "mif1", "miaf", "msf1", "iso8");
         byte[] colr = box("colr", "nclx", (short) 1, (short) 13, (short) 1, (byte) 0x80), pixi = full("pixi", 0, 0, (byte) 3, (byte) 8, (byte) 8, (byte) 8);
+        int[] keys = java.util.stream.IntStream.range(0, n).filter(i -> i % gop == 0).map(i -> i + 1).toArray();
+        for (int k : keys) if ((frames.get(k - 1)[0] >> 3 & 15) != 1) throw new IllegalStateException("Frame " + k + " is not a key frame");
         byte[][] head = new byte[1][];
         int start = 0;
         for (int pass = 0; pass < 2; pass++) {                                  // the second pass knows where the picture data starts
@@ -26,7 +29,7 @@ final class AnimatedAvif {
                 av1C, colr, full("ccst", 0, 0, 0x7c000000));
             int[] sizes = frames.stream().mapToInt(f -> f.length).toArray();
             byte[] stbl = box("stbl", full("stsd", 0, 0, 1, entry), full("stts", 0, 0, 1, n, 1), full("stsc", 0, 0, 1, 1, n, 1),
-                full("stsz", 0, 0, 0, n, sizes), full("stco", 0, 0, 1, start), full("stss", 0, 0, 1, 1));
+                full("stsz", 0, 0, 0, n, sizes), full("stco", 0, 0, 1, start), full("stss", 0, 0, keys.length, keys));
             byte[] mdia = box("mdia", full("mdhd", 0, 0, 0, 0, fps, n, (short) 0x55c4, (short) 0), full("hdlr", 0, 0, 0, "pict", 0, 0, 0, (byte) 0),
                 box("minf", full("vmhd", 0, 1, 0L), box("dinf", full("dref", 0, 0, 1, full("url ", 0, 1))), stbl));
             // an edit list flagged "repeat" inside a track of unlimited length is how AVIF says "loop forever"

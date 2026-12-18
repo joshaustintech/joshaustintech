@@ -15,7 +15,7 @@ final class Av1 implements AutoCloseable {
     private static final String PAGE = """
         <!doctype html><script>
         // frames arrive as planar YUV; only a few are in flight, so any length fits in memory
-        async function encode(job, n, w, h, fps, q, mode, hint) {
+        async function encode(job, n, w, h, fps, q, mode, hint, gop) {
           const config = { codec: 'av01.0.12M.08', width: w, height: h, framerate: fps, latencyMode: mode, bitrateMode: q > 63 ? 'variable' : 'quantizer' };
           if (q > 63) config.bitrate = q * 1000;                                // above the quantizer range, q is kbit/s
           if (hint.startsWith('L')) config.scalabilityMode = hint; else if (hint) config.contentHint = hint;
@@ -29,7 +29,7 @@ final class Av1 implements AutoCloseable {
             const data = await ahead.shift(); if (i + 4 < n) ahead.push(get(i + 4));
             const f = new VideoFrame(data, { format: 'I420', codedWidth: w, codedHeight: h, timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps),
               colorSpace: { primaries: 'bt709', transfer: 'iec61966-2-1', matrix: 'bt709', fullRange: true } });
-            enc.encode(f, q > 63 ? { keyFrame: i === 0 } : { keyFrame: i === 0, av1: { quantizer: q } }); f.close();
+            enc.encode(f, q > 63 ? { keyFrame: i % gop === 0 } : { keyFrame: i % gop === 0, av1: { quantizer: q } }); f.close();
             while (enc.encodeQueueSize > 4 && !failed) await new Promise(r => setTimeout(r, 1));
             if (failed) throw failed;
           }
@@ -80,9 +80,9 @@ final class Av1 implements AutoCloseable {
         chrome = new Chrome("http://127.0.0.1:" + server.getAddress().getPort() + "/");
     }
 
-    List<byte[]> encode(int n, int w, int h, int fps, int q, String mode, String hint, IntFunction<byte[]> frames) throws Exception {
+    List<byte[]> encode(int n, int w, int h, int fps, int q, String mode, String hint, int gop, IntFunction<byte[]> frames) throws Exception {
         int job = ++jobs; sources.put(job, frames);
-        chrome.eval("encode(%d,%d,%d,%d,%d,%d,'%s','%s')".formatted(job, n, w, h, fps, q, mode, hint));
+        chrome.eval("encode(%d,%d,%d,%d,%d,%d,'%s','%s',%d)".formatted(job, n, w, h, fps, q, mode, hint, gop));
         sources.remove(job);
         ByteBuffer b = ByteBuffer.wrap(done.remove(job)).order(java.nio.ByteOrder.LITTLE_ENDIAN); int[] sizes = new int[b.getInt()];
         for (int i = 0; i < sizes.length; i++) sizes[i] = b.getInt();

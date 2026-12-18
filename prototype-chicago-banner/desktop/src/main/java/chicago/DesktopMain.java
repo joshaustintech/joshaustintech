@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /**
  * PROTOTYPE. Native LWJGL launcher.
  *   map.bin B                                          opens a window
- *   map.bin B --banner out.avif width height fps kbps      renders one whole loop to an endlessly repeating image
+ *   map.bin B --banner out.avif width height fps kbps gop  renders one whole loop to an endlessly repeating image
  *   map.bin B --stills dir width height 0,0.5,1            writes PNGs at those loop fractions
  *   map.bin B --climb dir "candidate candidate"            scores banner settings, see Climb
  */
@@ -38,12 +38,12 @@ public final class DesktopMain {
             new File(a[3]).mkdirs();
             for (String at : a[6].split(",")) ImageIO.write(shrink(render(scene, v, Float.parseFloat(at))), "png", new File(a[3], (char) ('A' + v) + "-" + at + ".png"));
         } else {
-            int fps = Integer.parseInt(a[6]), n = Math.round(Scene.period(v) * fps), kbps = Integer.parseInt(a[7]);
+            int fps = Integer.parseInt(a[6]), n = Math.round(Scene.period(v) * fps), kbps = Integer.parseInt(a[7]), gop = Integer.parseInt(a[8]);
             // the GPU renders in order on this thread, conversion fans out, and Chrome collects frames as it encodes; the backlog is bounded
             int threads = Math.max(2, Runtime.getRuntime().availableProcessors() - 2); Semaphore backlog = new Semaphore(threads * 2 + 8);
             List<CompletableFuture<byte[]>> frames = new ArrayList<>(); for (int f = 0; f < n; f++) frames.add(new CompletableFuture<>());
             try (var av1 = new Av1(); var pool = Executors.newFixedThreadPool(threads); var encoder = Executors.newSingleThreadExecutor()) {
-                var stream = encoder.submit(() -> av1.encode(n, w, h, fps, kbps, "quality", "", f -> {
+                var stream = encoder.submit(() -> av1.encode(n, w, h, fps, kbps, "quality", "", gop, f -> {
                     byte[] yuv = frames.get(f).join(); frames.set(f, null); backlog.release(); return yuv;
                 }));
                 for (int f = 0; f < n; f++) {
@@ -51,7 +51,7 @@ public final class DesktopMain {
                     byte[] rgba = render(scene, v, (float) ((double) f / n)); var frame = frames.get(f);
                     pool.submit(() -> { try { frame.complete(Av1.i420(shrink(rgba).getRGB(0, 0, w, h, null, 0, w), w, h)); } catch (Throwable e) { frame.completeExceptionally(e); } });
                 }
-                Path out = Path.of(a[3]); long size = AnimatedAvif.write(out, w, h, fps, stream.get());
+                Path out = Path.of(a[3]); long size = AnimatedAvif.write(out, w, h, fps, gop, stream.get());
                 System.out.printf("%s: %d frames, %d s loop, %.1f MB%n", out.getFileName(), n, n / fps, size / 1e6);
             }
         }
