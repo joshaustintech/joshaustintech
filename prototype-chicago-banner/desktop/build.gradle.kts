@@ -37,12 +37,12 @@ tasks.register<JavaExec>("run") {
 }
 
 tasks.register<JavaExec>("banner") {
-    description = "Renders one whole loop to banners/<variant>.webp (-Pvariant -Pwidth -Pheight -Pfps -Pquality)"
+    description = "Renders one whole loop to banners/<variant>.avif (-Pvariant -Pwidth -Pheight -Pfps -Pkbps); needs Chrome for its AV1 encoder"
     launcher()
     fun opt(name: String, default: String) = providers.gradleProperty(name).orElse(default)
     val out = rootProject.layout.projectDirectory.dir("banners").asFile.path
-    val variant = opt("variant", "B"); val w = opt("width", "800"); val h = opt("height", "250"); val fps = opt("fps", "8"); val q = opt("quality", "10")
-    argumentProviders.add { listOf("--banner", "$out/${variant.get()}.webp", w.get(), h.get(), fps.get(), q.get()) }
+    val variant = opt("variant", "B"); val w = opt("width", "1692"); val h = opt("height", "528"); val fps = opt("fps", "24"); val q = opt("kbps", "200")
+    argumentProviders.add { listOf("--banner", "$out/${variant.get()}.avif", w.get(), h.get(), fps.get(), q.get()) }
 }
 
 tasks.register<JavaExec>("stills") {
@@ -51,4 +51,13 @@ tasks.register<JavaExec>("stills") {
     val dir = providers.gradleProperty("dir").orElse(layout.buildDirectory.dir("stills").map { it.asFile.path })
     val at = providers.gradleProperty("at").orElse("0,0.25,0.5,0.75,1")
     argumentProviders.add { listOf("--stills", dir.get(), "960", "300", at.get()) }
+}
+
+tasks.register<JavaExec>("climb") {
+    description = "Scores banner settings for quality and size (-Ptry='av1:1692:528:12:40 webp:800:250:8:10')"
+    launcher()
+    jvmArgs("-Xmx8g")
+    val dir = layout.buildDirectory.dir("climb").map { it.asFile.path }
+    val candidates = providers.gradleProperty("try").orElse("webp:800:250:8:10 av1:1692:528:12:40")
+    argumentProviders.add { listOf("--climb", dir.get(), candidates.get()) }
 }

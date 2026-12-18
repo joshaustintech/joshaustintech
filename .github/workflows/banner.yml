@@ -36,10 +36,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: banner
-          path: prototype-chicago-banner/banners/B.webp
+          path: prototype-chicago-banner/banners/B.avif
           if-no-files-found: error
 
-  # The README shows chicago.webp from the "banner" branch. That branch is replaced by a single
+  # The README shows chicago.avif from the "banner" branch. That branch is replaced by a single
   # commit each time, so old renders do not pile up in the repository.
   publish:
     needs: build
@@ -56,12 +56,14 @@ jobs:
           path: ${{ runner.temp }}/banner
       - name: Replace the banner branch
         env:
-          FILE: ${{ runner.temp }}/banner/B.webp
+          FILE: ${{ runner.temp }}/banner/B.avif
         run: |
           test "$(stat -c %s "$FILE")" -gt 1000000
+          git fetch -q origin banner
           git switch --orphan banner
-          cp "$FILE" chicago.webp
-          git add chicago.webp
+          git checkout -q FETCH_HEAD -- chicago.webp   # TEMPORARY: until the README points at the .avif
+          cp "$FILE" chicago.avif
+          git add chicago.avif
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Banner built from ${GITHUB_SHA}"
           git push --force origin banner
