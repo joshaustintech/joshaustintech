@@ -59,9 +59,7 @@ jobs:
           FILE: ${{ runner.temp }}/banner/B.avif
         run: |
           test "$(stat -c %s "$FILE")" -gt 1000000
-          git fetch -q origin banner
           git switch --orphan banner
-          git checkout -q FETCH_HEAD -- chicago.webp   # TEMPORARY: until the README points at the .avif
           cp "$FILE" chicago.avif
           git add chicago.avif
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
